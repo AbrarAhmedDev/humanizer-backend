@@ -58,7 +58,7 @@ export const handleHumanize = async (req, res) => {
         // 🧩 STEP 3: THE CHUNKING & EXECUTION ENGINE
         // ==========================================
         const words = rawText.split(/\s+/);
-        const chunkSize = 200; // 🔥 REDUCED TO 200 TO FORCED INTENSE HUMANIZATION BYPASSER
+        const chunkSize = 200; 
         const textChunks = [];
 
         for (let i = 0; i < words.length; i += chunkSize) {
@@ -80,6 +80,15 @@ export const handleHumanize = async (req, res) => {
             }
         }
 
+        // 🔥 Step 3.5: Clean up sneaky conversational fluff blocks before compiling text
+        processedChunks = processedChunks.map(chunk => {
+            return chunk
+                .replace(/(here is|here's|this is|rewritten|humanized style|humanized version|sure, here|according to your request|passthrough|passive string)/gi, '')
+                .replace(/^[:\-\s\n]+/, '') // Clean up stray colons or dashes left at the start
+                .trim();
+        });
+
+        // Combined once safely here
         const finalHumanizedText = processedChunks.join('\n\n');
 
         // ========================================================
