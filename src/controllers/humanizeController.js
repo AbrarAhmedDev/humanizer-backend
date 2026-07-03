@@ -41,6 +41,19 @@ export const handleHumanize = async (req, res) => {
             return res.status(400).json({ success: false, error: 'The provided document or text is empty.' });
         }
 
+        // ========================================================
+        // 🛑 STEP 2: FREE TIER STRICTION (WORD COUNT GUARDRAIL)
+        // ========================================================
+        const totalWordsCount = rawText.trim().split(/\s+/).length;
+        const FREE_WORD_LIMIT = 1500; // Change this number to adjust your free limit
+
+        if (totalWordsCount > FREE_WORD_LIMIT) {
+            return res.status(400).json({ 
+                success: false, 
+                error: `Free tier limit exceeded! This document contains ${totalWordsCount} words. The free limit is ${FREE_WORD_LIMIT} words. Upgrade to Premium ($1) to humanize unlimited text!` 
+            });
+        }
+
         // ==========================================
         // 🧩 STEP 3: THE CHUNKING & EXECUTION ENGINE
         // ==========================================
