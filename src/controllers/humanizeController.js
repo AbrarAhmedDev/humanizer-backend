@@ -45,7 +45,7 @@ export const handleHumanize = async (req, res) => {
         // 🛑 STEP 2: FREE TIER STRICTION (WORD COUNT GUARDRAIL)
         // ========================================================
         const totalWordsCount = rawText.trim().split(/\s+/).length;
-        const FREE_WORD_LIMIT = 1500; // Change this number to adjust your free limit
+        const FREE_WORD_LIMIT = 1500; 
 
         if (totalWordsCount > FREE_WORD_LIMIT) {
             return res.status(400).json({ 
@@ -58,7 +58,7 @@ export const handleHumanize = async (req, res) => {
         // 🧩 STEP 3: THE CHUNKING & EXECUTION ENGINE
         // ==========================================
         const words = rawText.split(/\s+/);
-        const chunkSize = 500; 
+        const chunkSize = 200; // 🔥 REDUCED TO 200 TO FORCED INTENSE HUMANIZATION BYPASSER
         const textChunks = [];
 
         for (let i = 0; i < words.length; i += chunkSize) {
@@ -74,9 +74,9 @@ export const handleHumanize = async (req, res) => {
             const humanizedChunk = await humanizeTextService(textChunks[i]);
             processedChunks.push(humanizedChunk);
 
-            // Guardrail: Pause for 600ms on free tiers to prevent rate limits
+            // Guardrail: Pause for 1000ms on free tiers to prevent rate limits given more chunks
             if (textChunks.length > 1) {
-                await new Promise(resolve => setTimeout(resolve, 600));
+                await new Promise(resolve => setTimeout(resolve, 1000));
             }
         }
 
