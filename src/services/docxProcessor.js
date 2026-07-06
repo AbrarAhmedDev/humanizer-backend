@@ -1,54 +1,85 @@
-import PizZip from 'pizzip';
-import { DOMParser, XMLSerializer } from 'xmldom';
+import { readDocx } from "./docxReader.js";
+import { getParagraphs } from "./paragraphService.js";
+import { distributeDocument } from "./textDistributor.js";
+import {
+    updateDocumentXml,
+    generateDocxBuffer
+} from "./docxWriter.js";
 
 /**
- * Extracts raw text blocks from a Word file buffer while preserving the XML tree structure.
- * @param {Buffer} fileBuffer 
- * @returns {Object} { rawText: String, documentXml: Document, zip: PizZip }
+ * Reads a DOCX file and extracts paragraph information.
+ *
+ * @param {Buffer} fileBuffer
+ * @returns {Object}
  */
 export const readDocxStructure = (fileBuffer) => {
-    try {
-        const zip = new PizZip(fileBuffer);
-        const xmlContent = zip.file("word/document.xml").asText();
-        
-        // Parse the raw XML string into a manipulatable DOM tree structure
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(xmlContent, "text/xml");
-        
-        // Grab all text elements safely
-        const textNodes = doc.getElementsByTagName("w:t");
-        let extractedText = "";
-        
-        for (let i = 0; i < textNodes.length; i++) {
-            // Reconstruct text blocks line by line
-            if (textNodes[i].childNodes[0]) {
-                extractedText += textNodes[i].childNodes[0].nodeValue + "\n";
-            }
-        }
-        
-        return {
-            rawText: extractedText.trim(),
-            xmlDocument: doc,
-            zipInstance: zip
-        };
-    } catch (error) {
-        throw new Error(`Failed to parse Word Document XML layout: ${error.message}`);
+
+    // Open the DOCX
+    const { zip, xmlDocument } = readDocx(fileBuffer);
+
+    // Get all paragraphs
+    const paragraphs = getParagraphs(xmlDocument);
+
+    // Store each paragraph separately
+    const paragraphTexts = [];
+
+    for (let i = 0; i < paragraphs.length; i++) {
+
+        paragraphTexts.push(
+            (paragraphs[i].textContent || "").trim()
+        );
+
     }
+
+    return {
+
+        // Needed later for saving
+        zipInstance: zip,
+
+        // XML document
+        xmlDocument,
+
+        // Original paragraph nodes
+        paragraphs,
+
+        // Individual paragraph texts
+        paragraphTexts,
+
+        // Complete text (used for word counting etc.)
+        rawText: paragraphTexts.join("\n\n")
+
+    };
+
 };
 
 /**
- * Re-packs the updated XML tree structure back into a fully functioning .docx file buffer
- * @param {PizZip} zipInstance 
- * @param {Document} xmlDocument 
- * @returns {Buffer} The freshly compiled Word file ready to download
+ * Replaces the document paragraphs while
+ * preserving formatting.
+ *
+ * @param {Object} docxData
+ * @param {Array<String>} paragraphTexts
+ * @returns {Buffer}
  */
-export const saveDocxStructure = (zipInstance, xmlDocument) => {
-    const serializer = new XMLSerializer();
-    const updatedXmlString = serializer.serializeToString(xmlDocument);
-    
-    // Write the modified XML back into the zip structural layer
-    zipInstance.file("word/document.xml", updatedXmlString);
-    
-    // Generate the final binary node buffer
-    return zipInstance.generate({ type: "nodebuffer" });
+export const replaceDocumentText = (
+    docxData,
+    paragraphTexts
+) => {
+
+    // Update every paragraph
+    distributeDocument(
+        docxData.paragraphs,
+        paragraphTexts
+    );
+
+    // Save updated XML into the DOCX
+    updateDocumentXml(
+        docxData.zipInstance,
+        docxData.xmlDocument
+    );
+
+    // Generate the final DOCX file
+    return generateDocxBuffer(
+        docxData.zipInstance
+    );
+
 };
