@@ -78,7 +78,7 @@ export const handleHumanize = async (req, res) => {
 
         const totalWordsCount = rawText.trim().split(/\s+/).length;
 
-        const FREE_WORD_LIMIT = 1500;
+        const FREE_WORD_LIMIT = 20000;
 
         if (totalWordsCount > FREE_WORD_LIMIT) {
 
