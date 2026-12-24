@@ -78,7 +78,7 @@ export const handleHumanize = async (req, res) => {
 
         const totalWordsCount = rawText.trim().split(/\s+/).length;
 
-        const FREE_WORD_LIMIT = 20000;
+        const FREE_WORD_LIMIT = 1500;
 
         if (totalWordsCount > FREE_WORD_LIMIT) {
 
@@ -103,43 +103,19 @@ export const handleHumanize = async (req, res) => {
 
             console.log("[DOCX] Humanizing paragraph by paragraph...");
 
-            const humanizedParagraphs = [];
-
-            for (let i = 0; i < docxLayoutData.paragraphTexts.length; i++) {
-
-                let paragraph = docxLayoutData.paragraphTexts[i];
-
-                // Keep empty paragraph
-                if (!paragraph.trim()) {
-
-                    humanizedParagraphs.push("");
-
-                    continue;
-
-                }
-
-                console.log(
-                    `[DOCX] Paragraph ${i + 1}/${docxLayoutData.paragraphTexts.length}`
-                );
-
-                let humanized = await humanizeTextService(paragraph);
-
-                humanized = humanized
-                    .replace(/(here is|here's|this is|rewritten|humanized style|humanized version|sure, here|according to your request|passthrough|passive string)/gi, "")
-                    .replace(/^[:\-\s\n]+/, "")
-                    .trim();
-
-                humanizedParagraphs.push(humanized);
-
-                // Prevent rate limit
-                if (docxLayoutData.paragraphTexts.length > 1) {
-
-                    await new Promise(resolve => setTimeout(resolve, 1000));
-
-                }
-
+            const humanizedParagraphs = new Array(docxLayoutData.paragraphTexts.length).fill("");
+            const items=[];
+            docxLayoutData.paragraphTexts.forEach((p,i)=>{ if(p.trim()) items.push([i,p]); });
+            const BATCH=25;
+            for(let b=0;b<items.length;b+=BATCH){
+              const batch=items.slice(b,b+BATCH);
+              const joined=batch.map((x,j)=>`[[[${j}]]] ${x[1]}`).join("\n");
+              let out=await humanizeTextService(joined+"\nIMPORTANT: Keep the [[[n]]] markers exactly, one per paragraph, in order.");
+              const parts=out.split(/\[\[\[(\d+)\]\]\]/);
+              for(let k=1;k<parts.length;k+=2){ const idx=parseInt(parts[k]); if(batch[idx]) humanizedParagraphs[batch[idx][0]]=(parts[k+1]||"").trim(); }
+              batch.forEach(x=>{ if(!humanizedParagraphs[x[0]]) humanizedParagraphs[x[0]]=x[1]; });
+              await new Promise(r=>setTimeout(r,1000));
             }
-
             const outputBuffer = replaceDocumentText(
 
                 docxLayoutData,
